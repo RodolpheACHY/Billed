@@ -18,8 +18,17 @@ export default class NewBill {
   handleChangeFile = e => {
     e.preventDefault()
     const file = this.document.querySelector(`input[data-testid="file"]`).files[0]
+    const AllowedExtensions = ['.jpg', '.jpeg', '.png'];
     const filePath = e.target.value.split(/\\/g)
     const fileName = filePath[filePath.length-1]
+    const extension = '.' + fileName.split('.').pop().toLowerCase();
+    if (!AllowedExtensions.includes(extension)) {
+      alert('Veuillez sélectionner un fichier au format JPG, JPEG ou PNG.');
+      // Réinitialisez l'input pour annuler la sélection du fichier non valide
+      e.target.value = null;
+      return;
+    }
+    
     const formData = new FormData()
     const email = JSON.parse(localStorage.getItem("user")).email
     formData.append('file', file)

@@ -146,11 +146,13 @@ export default class {
     }
 
     bills.forEach(bill => {
+      // Supprimer l'ancien événement pour éviter les doublons
+      $(`#open-bill${bill.id}`).off('click')
+      // Attacher le nouvel événement
       $(`#open-bill${bill.id}`).click((e) => this.handleEditTicket(e, bill, bills))
     })
 
     return bills
-
   }
 
   getBillsAllUsers = () => {

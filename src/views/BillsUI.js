@@ -42,6 +42,11 @@ export default ({ data: bills, loading, error }) => {
     </div>
   `)
 
+  // On ajoute cette étape pour trier les factures par date
+  const sortedBills = bills && bills.length 
+    ? [...bills].sort((a, b) => new Date(b.date) - new Date(a.date)) 
+    : [];
+
   if (loading) {
     return LoadingPage()
   } else if (error) {
@@ -69,7 +74,7 @@ export default ({ data: bills, loading, error }) => {
               </tr>
           </thead>
           <tbody data-testid="tbody">
-            ${rows(bills)}
+            ${rows(sortedBills)}
           </tbody>
           </table>
         </div>

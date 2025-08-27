@@ -55,6 +55,10 @@ export default class {
           console.log('length', bills.length)
         return bills
       })
+      .catch(error => {  // pour les erreurs ASYNCHRONES
+        //console.error(error)
+        throw error
+      })
     }
   }
 }
