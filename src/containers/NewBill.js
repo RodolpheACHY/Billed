@@ -24,7 +24,7 @@ export default class NewBill {
     const extension = '.' + fileName.split('.').pop().toLowerCase();
     if (!AllowedExtensions.includes(extension)) {
       alert('Veuillez sélectionner un fichier au format JPG, JPEG ou PNG.');
-      // Réinitialisez l'input pour annuler la sélection du fichier non valide
+      // on réinitialise l'input pour annuler la sélection du fichier non valide
       e.target.value = null;
       return;
     }

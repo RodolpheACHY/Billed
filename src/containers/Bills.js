@@ -56,7 +56,6 @@ export default class {
         return bills
       })
       .catch(error => {  // pour les erreurs ASYNCHRONES
-        //console.error(error)
         throw error
       })
     }
