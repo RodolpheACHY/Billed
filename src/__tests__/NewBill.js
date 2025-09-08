@@ -4,186 +4,173 @@
 
 import { screen } from "@testing-library/dom"
 import NewBillUI from "../views/NewBillUI.js"
-import { validFiles, invalidFiles } from "../fixtures/testFiles.js"
-import { validFormData, invalidFormData } from "../fixtures/formData.js"
 import NewBill from "../containers/NewBill.js"
 import mockStore from "../__mocks__/store"
 import { localStorageMock } from "../__mocks__/localStorage.js"
+import { ROUTES_PATH } from "../constants/routes.js"
 
 // Mock global du store
 jest.mock("../app/store", () => mockStore)
 
 describe("Given I am connected as an employee", () => {
   beforeEach(() => {
-    // Configurer localStorage pour tous les tests
-    Object.defineProperty(window, 'localStorage', { value: localStorageMock })
-    window.localStorage.setItem('user', JSON.stringify({
-      type: 'Employee',
-      email: 'test@test.com'
-    }))
+    Object.defineProperty(window, "localStorage", { value: localStorageMock })
+    window.localStorage.setItem(
+      "user",
+      JSON.stringify({ type: "Employee", email: "test@test.com" })
+    )
+    
+    // Mock de window.alert
+    global.alert = jest.fn()
   })
 
   describe("When I am on NewBill Page", () => {
-     // Tests UI (1-3)
-
-    // Test 1 : Affichage du formulaire
     test("Then form should be displayed", () => {
-      const html = NewBillUI()
-      document.body.innerHTML = html
-
-      // Vérifications que les données de la page se sont bien affichées
+      document.body.innerHTML = NewBillUI()
       expect(screen.getByText("Envoyer une note de frais")).toBeTruthy()
       expect(screen.getByTestId("form-new-bill")).toBeTruthy()
     })
 
-    // Test 2 : Présence des champs obligatoires
     test("Then required fields should be present", () => {
-      const html = NewBillUI()
-      document.body.innerHTML = html
-
-      // Vérifier tous les champs nécessaires
-      expect(document.querySelector('[data-testid="form-new-bill"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="file"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="expense-type"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="amount"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="datepicker"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="vat"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="pct"]')).toBeTruthy()
-      expect(document.querySelector('[data-testid="commentary"]')).toBeTruthy()
+      document.body.innerHTML = NewBillUI()
+      expect(screen.getByTestId("form-new-bill")).toBeTruthy()
+      expect(screen.getByTestId("file")).toBeTruthy()
+      expect(screen.getByTestId("expense-type")).toBeTruthy()
+      expect(screen.getByTestId("amount")).toBeTruthy()
+      expect(screen.getByTestId("datepicker")).toBeTruthy()
+      expect(screen.getByTestId("vat")).toBeTruthy()
+      expect(screen.getByTestId("pct")).toBeTruthy()
+      expect(screen.getByTestId("commentary")).toBeTruthy()
     })
 
-    // Test 3 : Présence du bouton de soumission
     test("Then submit button should be present", () => {
-      const html = NewBillUI()
-      document.body.innerHTML = html
-
-      // Vérifier le bouton de soumission
+      document.body.innerHTML = NewBillUI()
       expect(document.querySelector('button[type="submit"]')).toBeTruthy()
     })
+  })
 
-    // Tests Fonctions (4-7)
-    
-    // Test 4 : handleChangeFile avec fichier valide
-    test("Then handleChangeFile should work with valid file", () => {
-      // Préparer le DOM
-      const html = NewBillUI()
-      document.body.innerHTML = html
+  describe("When I submit a new bill successfully", () => {
+    let newBill, onNavigateMock
 
-      // Créer l'instance NewBill
-      const newBill = new NewBill({
+    beforeEach(() => {
+      document.body.innerHTML = `
+        <form data-testid="form-new-bill">
+          <input type="file" data-testid="file" />
+          <select data-testid="expense-type"><option value="Transports">Transports</option></select>
+          <input data-testid="expense-name" value="Taxi" />
+          <input data-testid="amount" value="100" />
+          <input data-testid="datepicker" value="2021-10-10" />
+          <input data-testid="vat" value="20" />
+          <input data-testid="pct" value="10" />
+          <textarea data-testid="commentary">Taxi autoroute</textarea>
+        </form>
+      `
+      onNavigateMock = jest.fn()
+      newBill = new NewBill({
         document,
-        onNavigate: () => {},
+        onNavigate: onNavigateMock,
         store: mockStore,
-        localStorage: window.localStorage
+        localStorage: window.localStorage,
       })
-
-      // Créer un fichier valide
-      const validFile = new File(['test content'], 'test.jpg', { type: 'image/jpeg' })
-
-      // Simuler l'événement
-      const fileInput = document.querySelector('[data-testid="file"]')
-      Object.defineProperty(fileInput, 'files', { value: [validFile] })
-
-      // Test simple : ça ne plante pas
-      const mockEvent = {
-        preventDefault: () => {},
-        target: { value: 'test.jpg' }
-      }
-
-      expect(() => newBill.handleChangeFile(mockEvent)).not.toThrow()
     })
 
-    // Test 5 : handleChangeFile avec fichier invalide
-    test("Then handleChangeFile should handle invalid file", () => {
-      // Préparer le DOM
-      const html = NewBillUI()
-      document.body.innerHTML = html
+    test("Then store.create and updateBill are called, then navigation to Bills", async () => {
+      // Créer des mocks séparés pour chaque méthode
+      const mockCreate = jest.fn(() => Promise.resolve({fileUrl: 'https://test.com/file.jpg', key: 'bill123'}))
+      const mockUpdate = jest.fn(() => Promise.resolve({}))
+      
+      // Remplacer les méthodes du mock
+      mockStore.bills = jest.fn(() => ({
+        create: mockCreate,
+        update: mockUpdate
+      }))
 
-      // Créer l'instance NewBill
-      const newBill = new NewBill({
-        document,
-        onNavigate: () => {},
-        store: mockStore,
-        localStorage: window.localStorage
-      })
+      const file = new File(["dummy content"], "receipt.jpg", { type: "image/jpeg" })
+      const fileInput = screen.getByTestId("file")
+      Object.defineProperty(fileInput, "files", { value: [file] })
 
-      // Créer un fichier invalide
-      const invalidFile = new File(['test content'], 'test.txt', { type: 'text/plain' })
+      // Attendre que handleChangeFile se termine
+      await newBill.handleChangeFile({ preventDefault: jest.fn(), target: fileInput })
+      expect(mockCreate).toHaveBeenCalled()
 
-      // Simuler l'événement
-      const fileInput = document.querySelector('[data-testid="file"]')
-      Object.defineProperty(fileInput, 'files', { value: [invalidFile] })
+      const form = screen.getByTestId("form-new-bill")
+      const submitEvent = { preventDefault: jest.fn(), target: form }
+      newBill.handleSubmit(submitEvent)
 
-      // Mock de alert
-      global.alert = () => {}
+      expect(mockUpdate).toHaveBeenCalled()
+      expect(submitEvent.preventDefault).toHaveBeenCalled()
+      expect(onNavigateMock).toHaveBeenCalledWith(ROUTES_PATH.Bills)
+    })
+  })
 
-      // Test simple : ça ne plante pas
-      const mockEvent = {
-        preventDefault: () => {},
-        target: { value: 'test.txt' }
-      }
-
-      expect(() => newBill.handleChangeFile(mockEvent)).not.toThrow()
+  describe("When an error occurs on API during POST new bill", () => {
+    beforeEach(() => {
+      document.body.innerHTML = `
+        <form data-testid="form-new-bill">
+          <input type="file" data-testid="file" />
+          <select data-testid="expense-type"><option value="Transports">Transports</option></select>
+          <input data-testid="expense-name" value="Taxi" />
+          <input data-testid="amount" value="100" />
+          <input data-testid="datepicker" value="2021-10-10" />
+          <input data-testid="vat" value="20" />
+          <input data-testid="pct" value="10" />
+          <textarea data-testid="commentary">Taxi autoroute</textarea>
+        </form>
+      `
     })
 
-    // Test 6 : handleSubmit fonctionne
-    test("Then handleSubmit should work", () => {
-      // Préparer le DOM
-      const html = NewBillUI()
-      document.body.innerHTML = html
-
-      // Créer l'instance NewBill
+    test("Then error 404 should be handled", async () => {
+      const onNavigate = jest.fn()
       const newBill = new NewBill({
         document,
-        onNavigate: () => {},
+        onNavigate,
         store: mockStore,
-        localStorage: window.localStorage
+        localStorage: window.localStorage,
       })
 
-      // Test simple : ça ne plante pas
-      const mockEvent = {
-        preventDefault: () => {},
-        target: document.querySelector('[data-testid="form-new-bill"]')
-      }
+      // Mock avec erreur 404
+      const mockCreate = jest.fn(() => Promise.reject(new Error("Erreur 404")))
+      const mockUpdate = jest.fn(() => Promise.resolve({}))
+      
+      mockStore.bills = jest.fn(() => ({
+        create: mockCreate,
+        update: mockUpdate
+      }))
 
-      expect(() => newBill.handleSubmit(mockEvent)).not.toThrow()
+      const file = new File(["dummy"], "receipt.jpg", { type: "image/jpeg" })
+      const fileInput = screen.getByTestId("file")
+      Object.defineProperty(fileInput, "files", { value: [file] })
+
+      await newBill.handleChangeFile({ preventDefault: jest.fn(), target: fileInput })
+
+      expect(mockCreate).toHaveBeenCalled()
     })
 
-    // Test 7 : handleChangeFile avec erreur du store (pour couvrir le catch)
-    test("Then handleChangeFile should handle store error", () => {
-      // Préparer le DOM
-      const html = NewBillUI()
-      document.body.innerHTML = html
-
-      // Créer l'instance NewBill
+    test("Then error 500 should be handled", async () => {
+      const onNavigate = jest.fn()
       const newBill = new NewBill({
         document,
-        onNavigate: () => {},
+        onNavigate,
         store: mockStore,
-        localStorage: window.localStorage
+        localStorage: window.localStorage,
       })
 
-      // Créer un fichier valide
-      const validFile = new File(['test content'], 'test.jpg', { type: 'image/jpeg' })
+      // Mock avec erreur 500
+      const mockCreate = jest.fn(() => Promise.reject(new Error("Erreur 500")))
+      const mockUpdate = jest.fn(() => Promise.resolve({}))
+      
+      mockStore.bills = jest.fn(() => ({
+        create: mockCreate,
+        update: mockUpdate
+      }))
 
-      // Simuler l'événement
-      const fileInput = document.querySelector('[data-testid="file"]')
-      Object.defineProperty(fileInput, 'files', { value: [validFile] })
+      const file = new File(["dummy"], "receipt.jpg", { type: "image/jpeg" })
+      const fileInput = screen.getByTestId("file")
+      Object.defineProperty(fileInput, "files", { value: [file] })
 
-      // Mock du store pour simuler une erreur
-      const originalCreate = mockStore.bills().create
-      mockStore.bills().create = () => Promise.reject(new Error("Store error"))
+      await newBill.handleChangeFile({ preventDefault: jest.fn(), target: fileInput })
 
-      // Test : ça ne plante pas malgré l'erreur du store
-      const mockEvent = {
-        preventDefault: () => {},
-        target: { value: 'test.jpg' }
-      }
-
-      expect(() => newBill.handleChangeFile(mockEvent)).not.toThrow()
-
-      // Restaurer le mock du store
-      mockStore.bills().create = originalCreate
+      expect(mockCreate).toHaveBeenCalled()
     })
   })
 })
