@@ -19,8 +19,7 @@ export default class NewBill {
     e.preventDefault()
     const file = this.document.querySelector(`input[data-testid="file"]`).files[0]
     const AllowedExtensions = ['.jpg', '.jpeg', '.png'];
-    const filePath = e.target.value.split(/\\/g)
-    const fileName = filePath[filePath.length-1]
+    const fileName = file.name;
     const extension = '.' + fileName.split('.').pop().toLowerCase();
     if (!AllowedExtensions.includes(extension)) {
       alert('Veuillez sélectionner un fichier au format JPG, JPEG ou PNG.');
